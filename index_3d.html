@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050b13">
+<title>Последний маршрут — 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b13;color:#eafaff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#game{position:fixed;inset:0;background:#050b13}canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0;pointer-events:none}
+.top{position:absolute;top:env(safe-area-inset-top,10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.brand{font-size:11px;letter-spacing:.13em;font-weight:900;color:#b9faff;text-shadow:0 0 15px #35dce9}
+.pill{background:#071521bb;border:1px solid #70e9ef55;border-radius:20px;padding:7px 10px;font-size:10px;color:#bdeff2;backdrop-filter:blur(8px)}
+.stats{position:absolute;left:12px;top:55px;width:135px;background:#071521bb;border:1px solid #70e9ef44;border-radius:10px;padding:8px 10px}
+.statlabel{font-size:9px;color:#91acbd;letter-spacing:.1em;margin:3px 0}
+.bar{height:5px;background:#1a3040;border-radius:9px;overflow:hidden}.fill{height:100%;width:100%;background:linear-gradient(90deg,#2cbbc8,#8cfaff);transition:width .2s}
+#message{position:absolute;left:50%;top:19%;transform:translateX(-50%);max-width:85%;text-align:center;background:#06111dcc;border:1px solid #66e8ef66;border-radius:12px;padding:10px 14px;font-size:13px;line-height:1.35;opacity:0;transition:opacity .25s}
+#message.show{opacity:1}
+#centerDot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px;border-radius:50%;background:#c9ffff;box-shadow:0 0 9px #65f8ff}
+#bottom{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;gap:10px}
+#stick{width:128px;height:128px;border-radius:50%;background:#08192788;border:1px solid #8cebf044;position:relative;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;border-radius:50%;background:#5adce655;border:1px solid #9afaffaa;left:39px;top:39px;box-shadow:0 0 18px #42e3eb44}
+.actions{display:flex;gap:9px;align-items:end;pointer-events:auto}
+.action{width:66px;height:66px;border-radius:50%;border:1px solid #75eaf088;background:#091b2bcc;color:#dffcff;font-size:10px;font-weight:800;letter-spacing:.04em;box-shadow:0 0 20px #26b7c622;touch-action:none}
+.action.primary{background:linear-gradient(145deg,#155263dd,#092332ee);border-color:#8afaff}
+.action:active{transform:scale(.94);background:#176276}
+#help{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 151px);left:50%;transform:translateX(-50%);font-size:10px;color:#b5cbd6;background:#071521aa;border-radius:20px;padding:6px 10px;white-space:nowrap}
+#start,#ending{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(180deg,#03091288,#030912ee);pointer-events:auto}
+.dialog{width:min(440px,100%);border:1px solid #65e9ef66;border-radius:18px;padding:23px;background:linear-gradient(145deg,#102638f2,#07111df5);box-shadow:0 20px 70px #000b}
+h1{font-size:clamp(27px,8vw,42px);line-height:1;margin:0 0 10px;letter-spacing:-.04em}
+.kicker{font-size:10px;letter-spacing:.2em;color:#71eaf0;font-weight:800;margin-bottom:12px}
+.dialog p{font-size:14px;line-height:1.5;color:#c1d5df}
+.startbtn{width:100%;border:0;border-radius:11px;padding:14px;background:linear-gradient(90deg,#1b9ca8,#5ce3e9);color:#031117;font-size:13px;font-weight:900;letter-spacing:.1em;margin-top:8px}
+.small{font-size:10px!important;color:#819aaa!important}
+#ending{display:none}
+@media(min-width:700px){#stick{width:112px;height:112px}#nub{left:32px;top:32px}.action{width:72px;height:72px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="top"><div class="brand">ПОСЛЕДНИЙ МАРШРУТ</div><div class="pill" id="objective">ЦЕЛЬ: ДОБРАТЬСЯ ДО АВТОБУСА</div></div>
+ <div class="stats">
+  <div class="statlabel">СОСТОЯНИЕ</div><div class="bar"><div class="fill" id="health"></div></div>
+  <div class="statlabel" style="margin-top:8px">ВЫНОСЛИВОСТЬ</div><div class="bar"><div class="fill" id="stamina"></div></div>
+ </div>
+ <div id="message">Найди автобус с номером 0</div><div id="centerDot"></div>
+ <div id="help">Левый стик — движение · Проведи пальцем справа — обзор</div>
+ <div id="bottom">
+  <div id="stick"><div id="nub"></div></div>
+  <div class="actions">
+   <button class="action" id="run">БЕГ</button>
+   <button class="action primary" id="hit">УДАР</button>
+   <button class="action" id="use">ОСМОТР</button>
+  </div>
+ </div>
+</div>
+<div id="start"><div class="dialog">
+ <div class="kicker">ИНТЕРАКТИВНОЕ 3D-ПРИКЛЮЧЕНИЕ</div>
+ <h1>ПОСЛЕДНИЙ<br>МАРШРУТ</h1>
+ <p>23:47. Город погрузился в туман. На пустой остановке ждёт автобус, которого нет в расписании. Доберись до него и выясни, кто оставил свет в салоне.</p>
+ <p><b>Управление:</b> левый стик — ходьба, свайп по правой части экрана — осмотр, кнопки — бег, удар и взаимодействие.</p>
+ <button class="startbtn" id="begin">НАЧАТЬ ПУТЬ</button>
+ <p class="small">Для загрузки 3D-графики требуется интернет. Игра запускается в Safari.</p>
+ </div></div>
+<div id="ending"><div class="dialog">
+ <div class="kicker">ГЛАВА 1 ЗАВЕРШЕНА</div><h1>ТЫ ДОБРАЛСЯ</h1>
+ <p id="endtext">Двери автобуса открылись. Но внутри кто-то ждёт.</p>
+ <button class="startbtn" id="again">ИГРАТЬ СНОВА</button>
+ </div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const root=document.getElementById('game');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x07111d);
+scene.fog=new THREE.FogExp2(0x091725,0.027);
+const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,180);
+camera.position.set(0,1.68,8);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x8dbbd0,0x10151d,1.25));
+const moon=new THREE.DirectionalLight(0x80b9d1,1.1);moon.position.set(-7,13,5);moon.castShadow=true;scene.add(moon);
+const cyan=new THREE.PointLight(0x35dce9,2.4,18);cyan.position.set(0,3,-7);scene.add(cyan);
+const warm=new THREE.PointLight(0xffc777,2.2,15);warm.position.set(8,4,-3);scene.add(warm);
+
+const mat=(color,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const asphalt=mat(0x111c26),concrete=mat(0x253442),dark=mat(0x09131e),glass=new THREE.MeshStandardMaterial({color:0x397487,roughness:.22,metalness:.25,transparent:true,opacity:.58}),neon=new THREE.MeshStandardMaterial({color:0x5debf1,emissive:0x18aab4,emissiveIntensity:2});
+function box(parent,x,y,z,w,h,d,m){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function cylinder(parent,x,y,z,r1,r2,h,m){let o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,10),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
+const ground=box(scene,0,-.18,-35,100,.35,100,asphalt);
+for(let i=-5;i<=5;i++){box(scene,i*9,0,-24,0.12,.02,60,mat(0x344653))}
+for(let side of [-1,1]){
+ for(let i=0;i<8;i++){
+  const x=side*(13+(i%2)*4),z=-i*10-5,h=7+(i*7%8);
+  box(scene,x,h/2,z,7,h,7,mat(i%2?0x142434:0x1b2b39));
+  for(let yy=1.8;yy<h-1;yy+=2.2)for(let xx=-2;xx<=2;xx+=2){
+   let win=box(scene,x+xx,yy,z+3.53,.65,.95,.08,mat((i+yy+xx)%3===0?0x9c8b61:0x253e4b));
+   if((i+yy+xx)%3===0){let l=new THREE.PointLight(0xe4b975,.15,3);l.position.set(x+xx,yy,z+3);scene.add(l)}
+  }
+ }
+}
+// sidewalk edges
+box(scene,-7,.05,-28,3,.18,60,concrete);box(scene,7,.05,-28,3,.18,60,concrete);
+// street lamps
+for(let z=2;z>-48;z-=13)for(let side of [-1,1]){
+ let x=side*8.3;cylinder(scene,x,2.5,z,.08,.12,5,mat(0x354956));box(scene,x-side*.55,4.9,z,.95,.12,.25,mat(0x425b68));
+ let bulb=new THREE.PointLight(0xffd69a,1.3,12);bulb.position.set(x-side*.55,4.7,z);scene.add(bulb);
+ let glow=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),new THREE.MeshBasicMaterial({color:0xffe0aa}));glow.position.copy(bulb.position);scene.add(glow);
+}
+// bus stop shelter
+box(scene,-3.5,1.35,-8,4.4,.12,3.2,mat(0x607986));box(scene,-3.5,.9,-6.45,4.3,1.7,.08,glass);
+for(let x of [-5.55,-1.45])box(scene,x,1.1,-6.45,.12,2.1,.12,mat(0x66818e));
+box(scene,-3.5,2.45,-8,4.7,.14,3.5,mat(0x344d5c));
+box(scene,-3.5,1.3,-8.8,2.7,.55,.14,mat(0x132838));
+let board=box(scene,-3.5,2.05,-8.72,1.65,.42,.12,dark);
+let boardGlow=box(scene,-3.5,2.05,-8.64,1.4,.22,.025,neon);
+// bus at end of road
+const bus=new THREE.Group();scene.add(bus);bus.position.set(0,0,-43);
+box(bus,0,1.55,0,4.5,2.8,8,mat(0x172b3a,.35,.35));
+box(bus,0,2.25,4.04,3.7,.9,.08,glass);box(bus,-2.16,2.15,0,.08,1.05,6.8,glass);box(bus,2.16,2.15,0,.08,1.05,6.8,glass);
+box(bus,0,2.98,0,4.2,.12,7.8,mat(0x243b4b));
+box(bus,0,.55,4.08,3.7,.16,.12,neon);
+for(let x of [-1.6,1.6])for(let z of [-2.7,2.7]){let w=cylinder(bus,x,.55,z,.48,.48,.35,mat(0x05080d));w.rotation.z=Math.PI/2}
+let sign=box(bus,0,2.72,4.15,1.1,.35,.08,neon);
+let busLamp=new THREE.PointLight(0x55eaf0,2,12);busLamp.position.set(0,2.7,4.5);bus.add(busLamp);
+// fog wisps
+for(let i=0;i<22;i++){let f=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshBasicMaterial({color:0x7894a4,transparent:true,opacity:.035,depthWrite:false}));f.scale.set(2+Math.random()*3,.25+Math.random()*.35,1.5);f.position.set((Math.random()-.5)*18,.2+Math.random()*1.2,-Math.random()*50);scene.add(f)}
+// stylized shadow figures
+const enemies=[];
+function makeFigure(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ let body=box(g,0,1.05,0,.62,1.35,.38,mat(0x111a25));let head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),mat(0x080e16));head.position.y=1.95;g.add(head);
+ let eyeMat=new THREE.MeshBasicMaterial({color:0x54dce3});for(let ex of [-.1,.1]){let eye=box(g,ex,1.98,.245,.045,.045,.025,eyeMat)}
+ for(let sx of [-.4,.4]){let arm=box(g,sx,.95,0,.16,.9,.18,mat(0x0b121a));arm.rotation.z=sx<0?-.12:.12}
+ enemies.push({g,hp:2,alive:true,home:new THREE.Vector3(x,0,z),phase:Math.random()*6});
+}
+makeFigure(3,-18);makeFigure(-2,-29);makeFigure(2.8,-36);
+
+let yaw=0,pitch=0,health=100,stamina=100,started=false,finished=false,walkT=0,attackT=0,hitCooldown=0,moveVec={x:0,y:0},running=false,lookPointer=null,lastTouch=null;
+const keys={};
+const msg=document.getElementById('message');
+function say(t){msg.textContent=t;msg.classList.add('show');clearTimeout(say.timer);say.timer=setTimeout(()=>msg.classList.remove('show'),2800)}
+function updateBars(){document.getElementById('health').style.width=health+'%';document.getElementById('stamina').style.width=stamina+'%'}
+function begin(){document.getElementById('start').style.display='none';started=true;say('Найди автобус с номером 0. Не задерживайся в темноте.')}
+document.getElementById('begin').onclick=begin;
+document.getElementById('again').onclick=()=>location.reload();
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')attack()});
+window.addEventListener('keyup',e=>keys[e.code]=false);
+document.getElementById('run').addEventListener('pointerdown',e=>{e.preventDefault();running=true});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>document.getElementById('run').addEventListener(ev,()=>running=false));
+document.getElementById('hit').addEventListener('pointerdown',e=>{e.preventDefault();attack()});
+document.getElementById('use').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
+// joystick
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let stickId=null;
+function stickMove(e){let r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),max=39;if(len>max){dx=dx/len*max;dy=dy/len*max}nub.style.transform=`translate(${dx}px,${dy}px)`;moveVec={x:dx/max,y:dy/max}}
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);stickMove(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});
+function resetStick(){stickId=null;moveVec={x:0,y:0};nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+// look: drag anywhere except controls
+renderer.domElement.addEventListener('pointerdown',e=>{lookPointer=e.pointerId;lastTouch={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointermove',e=>{if(lookPointer!==e.pointerId||!lastTouch)return;let dx=e.clientX-lastTouch.x,dy=e.clientY-lastTouch.y;yaw-=dx*.0042;pitch=Math.max(-.65,Math.min(.65,pitch-dy*.003));lastTouch={x:e.clientX,y:e.clientY}});
+function stopLook(e){if(lookPointer===e.pointerId){lookPointer=null;lastTouch=null}}
+renderer.domElement.addEventListener('pointerup',stopLook);renderer.domElement.addEventListener('pointercancel',stopLook);
+
+function attack(){
+ if(!started||finished||attackT>0)return;
+ attackT=.32;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ let nearest=null,best=2.35;
+ for(const en of enemies){if(!en.alive)continue;let d=camera.position.distanceTo(en.g.position);let dir=en.g.position.clone().sub(camera.position);dir.y=0;let facing=forward.dot(dir.normalize());if(d<best&&facing>.35){best=d;nearest=en}}
+ if(nearest){nearest.hp--;nearest.g.position.add(forward.clone().multiplyScalar(1.7));nearest.g.rotation.y+=.4;if(nearest.hp<=0){nearest.alive=false;nearest.g.visible=false;say('Тень растворилась в тумане. Путь свободен.')}else say('Ты оттолкнул тень!')}else say('Удар рассёк пустой воздух.');
+}
+function interact(){
+ if(!started||finished)return;
+ const p=camera.position;
+ if(p.distanceTo(new THREE.Vector3(-3.5,1.5,-8))<4){say('Табло мигает: МАРШРУТ 0 · ПОСЛЕДНИЙ РЕЙС.');return}
+ if(p.distanceTo(bus.position)<7){finished=true;document.getElementById('ending').style.display='flex';return}
+ say('Здесь пока нечего использовать. Ищи автобус впереди.');
+}
+const clock=new THREE.Clock();
+function loop(){
+ requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);
+ if(started&&!finished){
+  let ix=moveVec.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),iy=moveVec.y+(keys.KeyS?1:0)-(keys.KeyW?1:0);
+  let mag=Math.hypot(ix,iy);if(mag>1){ix/=mag;iy/=mag}
+  let sprint=(running||keys.ShiftLeft||keys.ShiftRight)&&stamina>0&&mag>.1;let speed=sprint?7.3:4.2;
+  if(sprint)stamina=Math.max(0,stamina-24*dt);else stamina=Math.min(100,stamina+14*dt);
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  let vel=forward.multiplyScalar(-iy).add(right.multiplyScalar(ix));
+  if(mag>.08){camera.position.addScaledVector(vel,speed*dt);walkT+=dt*(sprint?13:8)}else walkT=0;
+  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-5.7,5.7);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-49,10);
+  let bob=mag>.08?Math.sin(walkT)*.045:Math.sin(clock.elapsedTime*1.2)*.008;
+  if(attackT>0)attackT=Math.max(0,attackT-dt);
+  if(hitCooldown>0)hitCooldown-=dt;
+  for(const en of enemies){if(!en.alive)continue;let d=en.g.position.distanceTo(camera.position);en.g.position.y=Math.sin(clock.elapsedTime*2+en.phase)*.045;
+   if(d<9){let to=camera.position.clone().sub(en.g.position);to.y=0;to.normalize();en.g.position.addScaledVector(to,dt*.65);en.g.lookAt(camera.position.x,0,camera.position.z)}
+   if(d<1.55&&hitCooldown<=0){health=Math.max(0,health-9);hitCooldown=1.15;say('Тень приблизилась! Отойди или отбейся.');}
+  }
+  camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch+bob;
+  if(attackT>0)camera.rotation.x+=Math.sin((.32-attackT)/.32*Math.PI)*.11;
+  updateBars();
+  if(camera.position.distanceTo(bus.position)<7){document.getElementById('objective').textContent='ЦЕЛЬ: НАЖМИ «ОСМОТР» — ВОЙТИ';}
+  else if(camera.position.distanceTo(new THREE.Vector3(-3.5,0,-8))<4){document.getElementById('objective').textContent='ЦЕЛЬ: ОСМОТРИ ТАБЛО';}
+  if(health<=0){health=100;camera.position.set(0,1.68,8);say('Ты отступил к остановке. Попробуй ещё раз.');updateBars()}
+ }
+ renderer.render(scene,camera);
+}
+loop();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});
+</script>
+</body>
+</html>
