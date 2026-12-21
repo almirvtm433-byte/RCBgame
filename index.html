@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#021b1a">
+<title>РЦБ — Академия цифрового бизнеса</title>
+<style>
+:root{--bg:#021b1a;--panel:rgba(3,25,25,.92);--green:#00df81;--mint:#2dc295;--purple:#883cf6;--text:#eafff7;--muted:#9bb9af}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(env(safe-area-inset-top) + 12px) 13px calc(env(safe-area-inset-bottom) + 12px)}
+.panel{background:var(--panel);border:1px solid rgba(45,194,149,.35);backdrop-filter:blur(14px);border-radius:15px;box-shadow:0 10px 35px #0005}
+#profile{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:13px;width:min(245px,65vw);padding:11px 13px}
+.name{font-weight:750;font-size:14px}.small{font-size:11px;color:var(--muted);margin-top:3px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bar{height:6px;border-radius:10px;background:#24413a;margin-top:8px;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--green));transition:width .3s}
+#maptag{position:absolute;right:13px;top:calc(env(safe-area-inset-top) + 12px);padding:10px 12px;font-size:11px;color:var(--mint)}
+#quest{position:absolute;left:13px;top:130px;padding:10px 12px;width:min(245px,62vw);font-size:12px}
+#quest b{display:block;margin-bottom:4px;color:var(--green)}
+#hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 112px);transform:translateX(-50%);padding:10px 15px;font-size:12px;text-align:center;max-width:85vw;white-space:nowrap}
+#controls{position:absolute;inset:auto 0 calc(env(safe-area-inset-bottom) + 14px);height:105px;pointer-events:none}
+#stick{position:absolute;left:22px;bottom:0;width:104px;height:104px;border-radius:50%;background:#062d29aa;border:1px solid #2dc29577;pointer-events:auto}
+#nub{position:absolute;width:43px;height:43px;left:30px;top:30px;border-radius:50%;background:#2dc295bb;border:1px solid #b6ffe2}
+#lookzone{position:absolute;right:0;bottom:0;width:52%;height:160px;pointer-events:auto}
+#interact{position:absolute;right:24px;bottom:27px;width:66px;height:66px;border-radius:50%;pointer-events:auto;background:linear-gradient(145deg,#00df81,#168f72);color:#01251b;border:0;font-weight:800;box-shadow:0 5px 25px #00df8155}
+#menuBtn{position:absolute;right:14px;top:72px;pointer-events:auto;border:1px solid #2dc29577;color:var(--text);background:var(--panel);padding:9px 12px;border-radius:12px}
+#modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:18px;z-index:5;touch-action:pan-y}
+.card{width:min(440px,100%);max-height:88vh;overflow:auto;background:#061f1d;border:1px solid #2dc29588;border-radius:22px;padding:22px;box-shadow:0 20px 70px #0009}
+h1{font-size:23px;margin:0 0 8px}h2{font-size:19px;margin:0 0 9px}.muted{color:var(--muted);font-size:13px;line-height:1.5}
+input,select{width:100%;padding:13px;border-radius:11px;border:1px solid #38665a;background:#0b302b;color:white;font-size:16px;margin:6px 0 14px}
+button{cursor:pointer}.primary{width:100%;padding:14px;border:0;border-radius:12px;background:linear-gradient(90deg,var(--mint),var(--green));color:#00251a;font-size:15px;font-weight:800;margin-top:10px}
+.secondary{padding:10px 13px;border:1px solid #2dc29588;border-radius:10px;color:white;background:#10332e}
+.choice{padding:12px;border:1px solid #38665a;border-radius:11px;margin:8px 0;background:#0b302b;text-align:left;color:white;width:100%}
+.choice:active{border-color:var(--green)}
+#toast{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);padding:15px 20px;border-radius:14px;background:#06382c;border:1px solid var(--green);display:none;z-index:8;text-align:center;font-weight:700}
+@media(min-width:700px){#stick{left:35px}#interact{right:38px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div id="profile" class="panel"><div class="row"><span class="name" id="playerName">Новичок</span><b id="level">Ур. 1</b></div><div class="small"><span id="xp">0</span> XP · <span id="tariff">Тариф не выбран</span></div><div class="bar"><div class="fill" id="xpbar"></div></div></div>
+ <div id="maptag" class="panel">РЦБ · ЦЕНТРАЛЬНАЯ ПЛОЩАДЬ</div>
+ <div id="quest" class="panel"><b>ТЕКУЩЕЕ ЗАДАНИЕ</b><span id="questText">Осмотрись на площади и найди Академию.</span></div>
+ <button id="menuBtn">☰ Меню</button>
+ <div id="hint" class="panel">Двигайся джойстиком · Проводи пальцем справа, чтобы осмотреться</div>
+ <div id="controls"><div id="stick"><div id="nub"></div></div><div id="lookzone"></div><button id="interact">E</button></div>
+</div>
+<div id="modal"><div class="card" id="card"></div></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const modal=$('modal'),card=$('card');
+let profile=JSON.parse(localStorage.getItem('rcb_profile')||'null');
+let xp=Number(localStorage.getItem('rcb_xp')||0),done=localStorage.getItem('rcb_intro_done')==='1';
+let level=Math.floor(xp/100)+1;
+function save(){localStorage.setItem('rcb_xp',xp);localStorage.setItem('rcb_intro_done',done?'1':'0');localStorage.setItem('rcb_profile',JSON.stringify(profile));}
+function refresh(){level=Math.floor(xp/100)+1;$('playerName').textContent=profile?.name||'Новичок';$('level').textContent='Ур. '+level;$('xp').textContent=xp;$('tariff').textContent=profile?.tariff||'Тариф не выбран';$('xpbar').style.width=(xp%100)+'%';$('questText').textContent=done?'Познакомься с устройством компании.':'Найди Академию и поговори с наставником.';}
+function show(html){card.innerHTML=html;modal.style.display='flex';}
+function close(){modal.style.display='none';}
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',1900);}
+if(!profile){show(`<h1>Добро пожаловать в РЦБ</h1><p class="muted">Создай учебного персонажа. Эти данные сохраняются только в этом браузере.</p><label class="muted">Имя персонажа</label><input id="pname" maxlength="20" placeholder="Например, Алекс"><label class="muted">Персонаж</label><select id="gender"><option>Мужской</option><option>Женский</option></select><label class="muted">Тариф</label><select id="ptariff"><option>Бизнес</option><option>База</option><option>Премиум</option><option>Профи</option><option>Профи+</option></select><button class="primary" id="create">Начать путешествие</button>`);$('create').onclick=()=>{profile={name:$('pname').value.trim()||'Новичок',gender:$('gender').value,tariff:$('ptariff').value};save();refresh();close();toast('Персонаж создан!');};}
+else refresh();
+$('menuBtn').onclick=()=>show(`<h2>Меню Академии</h2><p class="muted">Уровень ${level} · ${xp} XP</p><button class="choice" id="profileEdit">Профиль персонажа</button><button class="choice" id="restart">Сбросить учебный прогресс</button><button class="primary" id="back">Вернуться в город</button>`);
+document.addEventListener('click',e=>{if(e.target.id==='back')close();if(e.target.id==='profileEdit')show(`<h2>Профиль</h2><p class="muted">${profile?.name||'Новичок'} · ${profile?.gender||''} · ${profile?.tariff||''}</p><p class="muted">Прогресс сохраняется в браузере этого устройства.</p><button class="primary" id="back">Назад</button>`);if(e.target.id==='restart'){if(confirm('Сбросить прогресс на этом устройстве?')){xp=0;done=false;save();refresh();close();}}});
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bbdb7);scene.fog=new THREE.Fog(0x9bbdb7,35,150);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,220);camera.position.set(0,1.7,13);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;$('game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8fff2,0x263d39,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-25,40,20);scene.add(sun);
+function mat(c,rough=.7,metal=0){return new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),mat(0x52645e));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
+function box(x,y,z,w,h,d,m){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);return o;}
+const road=mat(0x273431),side=mat(0x89958e),glass=mat(0x426e70,.22,.45),dark=mat(0x092b29,.4,.3),green=mat(0x00a96b,.35,.2),purple=mat(0x662bb9,.4,.2);
+box(0,.01,0,13,.08,180,road);box(-12,.01,0,9,.08,180,side);box(12,.01,0,9,.08,180,side);box(0,.02,-12,180,.08,9,road);box(0,.02,12,180,.08,9,road);
+for(let i=-80;i<=80;i+=8){box(-.15,.07,i,.12,.02,3,mat(0xd7e2d9));box(i,.07,-.15,3,.02,.12,mat(0xd7e2d9));}
+function building(x,z,w,h,d,accent=green){box(x,h/2,z,w,h,d,dark);for(let y=2;y<h-1;y+=3){box(x,y,z-d/2-.025,w*.88,.12,.06,glass);box(x,y,z+d/2+.025,w*.88,.12,.06,glass);box(x-w/2-.025,y,z,.06,.12,d*.88,glass);box(x+w/2+.025,y,z,.06,.12,d*.88,glass);}box(x,h+.12,z,w+.5,.25,d+.5,accent);}
+building(-24,-24,13,22,13,green);building(25,-28,15,34,14,purple);building(-34,28,16,27,15,green);building(33,30,18,40,17,purple);building(-55,-5,13,30,13,purple);building(55,4,13,25,13,green);
+function tree(x,z){let trunk=mat(0x59483a),leaf=mat(0x245d49);let t=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2,7),trunk);t.position.set(x,1,z);scene.add(t);let l=new THREE.Mesh(new THREE.SphereGeometry(1.25,8,7),leaf);l.position.set(x,2.8,z);scene.add(l);}
+for(let i=-45;i<=45;i+=9){tree(i,18);tree(i,-18);tree(-18,i);tree(18,i);}
+const academy=box(0,3,-34,19,6,12,glass);box(0,6.2,-34,20,.5,13,green);box(0,1.7,-27.8,5,3.4,.25,dark);
+for(let x=-7;x<=7;x+=3.5)box(x,2.5,-27.78,1.8,2.4,.12,glass);
+const sign=box(0,8,-34,12,.3,.2,green);
+const marker=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,.08,24),new THREE.MeshBasicMaterial({color:0x00df81}));marker.position.set(0,.08,-25);scene.add(marker);
+let yaw=0,move={x:0,y:0},keys={},touching=false,lastX=0,lastY=0;
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function movePlayer(){let forward=move.y+(keys.KeyW?-1:0)+(keys.KeyS?1:0),strafe=move.x+(keys.KeyD?1:0)+(keys.KeyA?-1:0);let len=Math.hypot(forward,strafe)||1;forward/=len;strafe/=len;let speed=keys.ShiftLeft?8:4.5;camera.position.x+=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed/60;camera.position.z+=(-Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*speed/60;camera.position.x=clamp(camera.position.x,-85,85);camera.position.z=clamp(camera.position.z,-85,85);camera.rotation.order='YXZ';camera.rotation.y=yaw;}
+const stick=$('stick'),nub=$('nub');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);updateStick(e);});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)updateStick(e);});
+function updateStick(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy),k=Math.min(1,43/(l||1));nub.style.transform=`translate(${dx*k}px,${dy*k}px)`;move.x=dx/43;move.y=dy/43;}
+function endStick(e){if(e.pointerId===stickId){stickId=null;move={x:0,y:0};nub.style.transform='translate(0,0)';}}
+stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);
+$('lookzone').addEventListener('pointerdown',e=>{touching=true;lastX=e.clientX;lastY=e.clientY;});
+$('lookzone').addEventListener('pointermove',e=>{if(!touching)return;yaw-=(e.clientX-lastX)*.006;camera.rotation.x=clamp(camera.rotation.x-(e.clientY-lastY)*.003,-.8,.8);lastX=e.clientX;lastY=e.clientY;});
+$('lookzone').addEventListener('pointerup',()=>touching=false);$('lookzone').addEventListener('pointercancel',()=>touching=false);
+addEventListener('keydown',e=>keys[e.code]=true);addEventListener('keyup',e=>keys[e.code]=false);
+function nearAcademy(){return Math.hypot(camera.position.x,camera.position.z+29)<9;}
+$('interact').onclick=()=>{if(nearAcademy()){if(!done){show(`<h2>Наставник</h2><p class="muted">Добро пожаловать в Академию РЦБ! Начнём с самого главного: не нужно знать всё сразу. Сначала познакомимся с компанией, затем разберём продукты и потренируемся применять знания.</p><p><b>Первое задание:</b> изучи вводный урок и подтверди, что готов двигаться дальше.</p><button class="primary" id="complete">Завершить вводное знакомство · +20 XP</button><button class="secondary" id="back">Позже</button>`);}else{show(`<h2>Наставник</h2><p class="muted">Отличная работа! Следующий этап — разобраться, как устроена компания. В этой демоверсии дальнейший учебный материал пока готовится.</p><button class="primary" id="back">Продолжить прогулку</button>`);}}else toast('Подойди ближе ко входу в Академию.');};
+document.addEventListener('click',e=>{if(e.target.id==='complete'){if(!done){done=true;xp+=20;save();refresh();}show(`<h2>Задание выполнено!</h2><h1 style="color:#00df81">+20 XP</h1><p class="muted">Ты сделал первый шаг. Академия ждёт тебя снова.</p><button class="primary" id="back">В город</button>`);}});
+function animate(){requestAnimationFrame(animate);movePlayer();renderer.render(scene,camera);}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));});
+})();
+</script>
+</body></html>
